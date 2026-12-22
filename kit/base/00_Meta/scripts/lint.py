@@ -16,7 +16,7 @@ import os, re, glob, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SKIP_DIRS = ("/.obsidian/", "/.git/", "/00_Meta/", "/Dashboards/")
-SKIP_FILES = {"INDEX.md", "LOG.md", "Inbox.md", "Home.md"}
+SKIP_FILES = {"INDEX.md", "CATALOG.md", "LOG.md", "Inbox.md", "Home.md"}
 ORPHAN_EXEMPT_PREFIXES = ("INDEX", "LOG", "Home", "Maps/", "Dashboards/",
                           "Daily/", "README.md")
 # Daily notes are chronological records reached through LOG/INDEX, not graph
@@ -28,7 +28,7 @@ ORPHAN_EXEMPT_PREFIXES = ("INDEX", "LOG", "Home", "Maps/", "Dashboards/",
 # exists or that ever changed, so a link *from* them is not evidence the target
 # has a home in the graph — otherwise nothing would ever report as an orphan.
 # Links in these files are still checked for breakage; they just grant no credit.
-INBOUND_EXEMPT = {"INDEX.md", "LOG.md", "00_Meta/Consolidation Log.md"}
+INBOUND_EXEMPT = {"INDEX.md", "CATALOG.md", "LOG.md", "00_Meta/Consolidation Log.md"}
 ALLOWED_TYPES = {"meta","moc","profile","experiment","project","person","topic",
                   "source","daily","org","idea","analysis","decision"}
 ALLOWED_STATUS = {"idea","active","paused","done","abandoned"}
@@ -226,9 +226,23 @@ for rel in md_files:
     if inbound.get(rel, 0) == 0:
         medium.append(f"{rel}: orphan (zero inbound wikilinks)")
 
-# INDEX.md drift
-with open(os.path.join(ROOT, "INDEX.md"), encoding="utf-8") as f:
-    index_text = f.read()
+# Two notes that answer to the same name are usually the same note written twice.
+names = {}
+for rel, (fm, _) in notes.items():
+    if fm and not is_skipped(rel) and not rel.startswith("Daily/"):
+        own = {os.path.basename(rel)[:-3], (fm.get("title") or "").strip("\"'"), *(fm.get("aliases") or [])}
+        for n in {o.strip("\"' ").lower() for o in own} - {"", "[]"}:
+            names.setdefault(n, []).append(rel)
+for n, rels in sorted(names.items()):
+    if len(rels) > 1:
+        medium.append(f"possible duplicate, `{n}` names {len(rels)} notes: {', '.join(rels)}")
+
+# INDEX.md drift (a large vault lists its notes in CATALOG.md, see build_index.py)
+index_text = ""
+for name in ("INDEX.md", "CATALOG.md"):
+    if os.path.exists(os.path.join(ROOT, name)):
+        with open(os.path.join(ROOT, name), encoding="utf-8") as f:
+            index_text += f.read()
 missing_from_index = []
 for rel in md_files:
     if is_skipped(rel) or rel in SKIP_FILES or rel.startswith(("Dashboards/", "Maps/")):
@@ -238,7 +252,7 @@ for rel in md_files:
         missing_from_index.append(rel)
 if missing_from_index:
     shown = ", ".join(missing_from_index[:20]) + (" ..." if len(missing_from_index) > 20 else "")
-    medium.append(f"INDEX.md drift: {len(missing_from_index)} note(s) not found in INDEX.md -> {shown}")
+    medium.append(f"INDEX drift: {len(missing_from_index)} note(s) not in the generated index -> {shown}")
 
 # Inbox backlog
 inbox_path = os.path.join(ROOT, "Inbox.md")

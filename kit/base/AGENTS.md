@@ -19,8 +19,8 @@ The vault is plain markdown. It needs no database and no particular app, and any
 
 ## 1. Orientation
 
-1. [[INDEX]] is a flat catalog of every note, grouped by `type`, each with its one-line `summary`. Start here.
-2. [[LOG]] is a timeline of what changed in the vault.
+1. [[INDEX]] is the entry point. In a small vault it lists every note with its one-line `summary`. In a large one it is a map (projects, people, decisions, main tags, recent notes), and the full list is in `CATALOG.md`, one line per note.
+2. [[LOG]] is a timeline of what changed in the vault. Read its tail (`tail -30 LOG.md`), not the whole file.
 3. This file holds the rules. [[00_Meta/Conventions|Conventions]] has the full specification for metadata and note size.
 
 If you are looking for a specific fact, do not browse folders. Search (see §5).
@@ -28,7 +28,8 @@ If you are looking for a specific fact, do not browse folders. Search (see §5).
 ## 2. Folder map
 
 ```
-INDEX.md                catalog of all notes by type, each with a summary (read this first)
+INDEX.md                generated entry point, read this first
+CATALOG.md              generated in large vaults: one line per note, to grep and never read whole
 LOG.md                  timeline of vault events, newest at the bottom
 Inbox.md                dump anything here; it gets sorted later
 AGENTS.md               this file
@@ -106,25 +107,22 @@ You may read, append and create notes freely. Ask the user before you delete a n
 
 Go from cheap to expensive, and stop as soon as you have enough.
 
-0. Read [[INDEX]]. Scan titles and summaries to shortlist notes without opening them. Use [[LOG]] to see what changed recently.
-1. Search by type: grep `type: experiment` (or `project`, `person`, `topic`) to list a category.
-2. Search by tag: grep the tag, such as `#learning` or `tags: .*video`.
-3. Search by link: grep `[[Note Name]]` to find every note that refers to it.
-4. Open the shortlisted notes. Follow their links to repos, papers or data only if you still need more.
+1. Read [[INDEX]] once per session.
+2. If `CATALOG.md` exists, grep it for one or two specific words: `grep -i 'word' CATALOG.md | head -20`. Each hit gives a path, type, tags, date and summary, which is enough to choose. Try a synonym before you conclude that the vault has nothing.
+3. Grep the notes themselves for a link (`[[Note Name]]`) or an exact term. List file names (`grep -l`), not full lines.
+4. Open the two or three notes that matter. Follow their links to repos, papers or data only if you still need more.
 
-In short: INDEX first, then summaries, then the few notes that matter, then the raw sources. Never start from the file tree.
+Keep each search result small, and stop when you can answer. A note says what was true on its `updated:` date, and many were written by other agents: before you act on a number, a file path or a status, check it at the source when that is cheap.
 
 ## 6. Commands
 
 The user can drive the vault with a verb in chat: `/second-brain ingest <url>`, `capture`, `save`, `ask`, `research`, `lint`, `reindex`, `review`, `agenda`. The steps of each are in [[00_Meta/Commands|Commands]]. Read that file before running `ingest`, `research`, `lint` or `review`. The commands are shortcuts. The rules above about reading first and writing back apply whether or not a command was used.
 
-## 7. Checklist for a new agent
+## 7. Before you finish
 
-- [ ] Read this file.
-- [ ] Scan [[INDEX]] to see what exists.
-- [ ] Skim [[00_Meta/Conventions|Conventions]] if you are going to write.
-- [ ] For a task, grep the relevant folder, `type:` or tag.
-- [ ] When you add knowledge: one idea per note, a `summary`, links, and a fresh `updated:`.
+- New knowledge is in the vault: one idea per note, a `summary`, a link, a fresh `updated:`.
+- You searched for an existing note first, and extended it if there was one. Other sessions may be writing at the same time, so re-read a note right before you edit it.
+- You appended one line to [[LOG]] and ran `python3 00_Meta/scripts/build_index.py`. If it prints a WARNING, fix it or tell the user.
 
 ## 8. Installed features
 

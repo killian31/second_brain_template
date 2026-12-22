@@ -1,29 +1,44 @@
 #!/usr/bin/env python3
-"""Regenerate INDEX.md — a flat, greppable catalog of every note in the vault,
-grouped by `type`, each with a one-line summary. Works for any agent reading
-plain markdown, no plugins required. Run: python3 00_Meta/scripts/build_index.py
+"""Regenerate INDEX.md, the entry point agents read first. Works for any agent
+reading plain markdown, no plugins required. Run: python3 00_Meta/scripts/build_index.py
+
+- Small vault: INDEX.md lists every note, grouped by `type`, with its summary.
+- Once that list passes FULL_LIMIT it costs too much to read every session, so
+  INDEX.md becomes a short map and CATALOG.md holds one line per note, to grep.
+
+It also prints a WARNING for notes with broken metadata and for a stalled git sync.
 
 Summary source of truth: the `summary:` frontmatter field. If a note has no
 `summary`, we fall back to its first plain body line (and the note should get a
 real `summary` added — see 00_Meta/Conventions.md).
 """
-import os, re, glob, datetime
+import os, re, glob, datetime, subprocess, time
+from collections import Counter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SKIP_DIRS = ("/.obsidian/", "/.git/", "/00_Meta/Templates/", "/00_Meta/skill/", "/00_Meta/scripts/")
-SKIP_FILES = {"INDEX.md", "LOG.md", "Inbox.md"}
+SKIP_FILES = {"INDEX.md", "CATALOG.md", "LOG.md", "Inbox.md"}
+FULL_LIMIT = 40_000   # characters of full catalog (about 10k tokens)
+SECTION_LIMIT = 4_000 # in the map, a type longer than this is not listed note by note
 ORDER = ["project","decision","experiment","idea","analysis","topic","source","person","org","profile","daily","moc","meta"]
+
+warnings = []
 
 def parse(path):
     s = open(path, encoding="utf-8").read()
     m = re.match(r"^---\n(.*?)\n---\n(.*)$", s, re.S)
-    if not m: return None
+    if not m:
+        if not os.path.basename(path).endswith("README.md"): warnings.append(f"{path[len(ROOT)+1:]}: no frontmatter, not indexed")
+        return None
     fm, body = m.group(1), m.group(2)
     def field(name):
         mm = re.search(rf"^{name}:\s*(.+)$", fm, re.M)
         return mm.group(1).strip().strip('"').strip("'") if mm else ""
     typ = field("type")
-    if not typ or "{{" in fm: return None
+    if "{{" in fm: return None
+    if typ not in ORDER:
+        warnings.append(f"{path[len(ROOT)+1:]}: type `{typ or 'missing'}` is not an allowed type")
+        typ = typ or "untyped"
     title = field("title") or os.path.splitext(os.path.basename(path))[0]
     updated = field("updated")
     # Prefer the explicit frontmatter summary; fall back to first plain body line.
@@ -41,12 +56,16 @@ def parse(path):
             break
     # strip any residual wikilinks from a frontmatter summary too
     summary = re.sub(r"\[\[([^\]\|]+\|)?([^\]]+)\]\]", r"\2", summary)
-    if len(summary) > 200: summary = summary[:197].rstrip() + "..."
+    if missing: warnings.append(f"{path[len(ROOT)+1:]}: no summary")
+    tags = re.search(r"^tags:[ \t]*(\[.*?\]|(?:\n[ \t]*-.*)+)", fm, re.M | re.S)
+    tags = [t for t in re.split(r"[\[\],\s\"'#]+|-\s", tags.group(1)) if t] if tags else []
+    links = {os.path.basename(t.strip()) for t in re.findall(r"\[\[([^\]|#]+)", s)}
     name = os.path.splitext(os.path.basename(path))[0]
-    return {"type": typ, "title": title, "name": name, "updated": updated, "summary": summary, "missing": missing}
+    return {"type": typ, "title": title, "name": name, "updated": updated, "summary": summary,
+            "missing": missing, "path": path[len(ROOT)+1:], "tags": tags, "links": links}
 
 notes = []
-for p in glob.glob(os.path.join(ROOT, "**/*.md"), recursive=True):
+for p in sorted(glob.glob(os.path.join(ROOT, "**/*.md"), recursive=True)):
     rp = p[len(ROOT):]
     if any(d in p for d in SKIP_DIRS): continue
     if os.path.basename(p) in SKIP_FILES: continue
@@ -58,32 +77,67 @@ for n in notes: by.setdefault(n["type"], []).append(n)
 today = datetime.date.today().isoformat()
 missing = sum(1 for n in notes if n["missing"])
 
-out = []
-out.append("---")
-out.append("type: meta")
-out.append("title: INDEX")
-out.append("aliases: [INDEX, Catalog]")
-out.append(f"created: {today}")
-out.append(f"updated: {today}")
-out.append("tags: [meta/entrypoint]")
-out.append('related: ["[[AGENTS]]", "[[LOG]]"]')
-out.append("---")
-out.append("")
-out.append("# INDEX")
-out.append("")
-tail = f" {missing} note(s) still lack a `summary:` field." if missing else " Every note has a `summary`."
-out.append(f"> Auto-generated flat catalog of every note ({len(notes)} total), grouped by `type`.{tail} **Do not hand-edit** — regenerate with `python3 00_Meta/scripts/build_index.py`. Last built: {today}.")
-out.append("")
-seen = set()
-for typ in ORDER + sorted(k for k in by if k not in ORDER):
-    if typ not in by: continue
-    seen.add(typ)
-    items = sorted(by[typ], key=lambda n: n["name"].lower())
-    out.append(f"## {typ} ({len(items)})")
-    for n in items:
-        s = f" — {n['summary']}" if n["summary"] else ""
-        out.append(f"- [[{n['name']}]]{s}")
-    out.append("")
+def line(n):
+    s = n["summary"] if len(n["summary"]) <= 200 else n["summary"][:197].rstrip() + "..."
+    return f"- [[{n['name']}]]" + (f" — {s}" if s else "")
+
+types = [t for t in ORDER + sorted(set(by) - set(ORDER)) if t in by]
+sections = {t: [line(n) for n in sorted(by[t], key=lambda n: n["name"].lower())] for t in types}
+full = sum(len(l) + 1 for ls in sections.values() for l in ls) <= FULL_LIMIT
+catalog = os.path.join(ROOT, "CATALOG.md")
+
+out = f"""---
+type: meta
+title: INDEX
+aliases: [INDEX]
+created: {today}
+updated: {today}
+tags: [meta/entrypoint]
+related: ["[[AGENTS]]", "[[LOG]]"]
+---
+
+# INDEX
+
+> Generated by `python3 00_Meta/scripts/build_index.py`, do not hand-edit. {len(notes)} notes, last built {today}.
+""".split("\n")
+
+if full:
+    if os.path.exists(catalog): os.remove(catalog)
+    for t in types:
+        out += [f"## {t} ({len(by[t])})", *sections[t], ""]
+else:
+    out += ["This is a map, not the full list. `CATALOG.md` has one line per note (path | type | tags | updated | summary).",
+            "It is large: search it, never read it whole, for example `grep -i 'word' CATALOG.md | head -20`.", ""]
+    inbound = Counter(l for n in notes if n["type"] not in ("daily", "meta", "moc") for l in n["links"])
+    long_types = []
+    for t in types:
+        if t in ("daily", "meta", "moc"): continue
+        if sum(map(len, sections[t])) <= SECTION_LIMIT:
+            out += [f"## {t} ({len(by[t])})", *sections[t], ""]
+        elif t == "decision":
+            out += [f"## decision ({len(by[t])}, binding until reversed; summaries in CATALOG.md)",
+                    " · ".join(f"[[{n['name']}]]" for n in sorted(by[t], key=lambda n: n["name"].lower())), ""]
+        else: long_types.append(t)
+    pool = [n for n in notes if n["type"] in long_types]
+    tagged = Counter(t for n in pool for t in set(n["tags"]) if t not in ORDER)
+    out += ["## " + ", ".join(f"{t} ({len(by[t])})" for t in long_types) + ": the main tags, with their most linked notes"]
+    for t, c in tagged.most_common(30):
+        top = sorted((n for n in pool if t in n["tags"]), key=lambda n: (-inbound[n["name"]], n["name"]))[:4]
+        out.append(f"- `{t}` ({c}): " + " · ".join(f"[[{n['name']}]]" for n in top))
+    recent = sorted((n for n in notes if n["type"] not in ("daily", "meta", "moc")), key=lambda n: (n["updated"], n["name"]), reverse=True)[:15]
+    out += ["", "## Recently updated", *(f"- {n['updated']} [[{n['name']}]]" for n in recent), ""]
+    rows = [f"{n['path']} | {n['type']} | {', '.join(n['tags'])} | {n['updated']} | {n['summary']}" for n in sorted(notes, key=lambda n: n["path"].lower())]
+    open(catalog, "w", encoding="utf-8").write("\n".join(rows) + "\n")
 
 open(os.path.join(ROOT, "INDEX.md"), "w", encoding="utf-8").write("\n".join(out))
-print(f"INDEX.md written: {len(notes)} notes across {len(by)} types; {missing} missing summary")
+print(f"INDEX.md written: {len(notes)} notes across {len(by)} types; {missing} missing summary" + ("" if full else "; full list in CATALOG.md"))
+
+# A dead sync is silent: the vault still looks fine on this machine while the others go stale.
+def git(*args):
+    r = subprocess.run(["git", "-C", ROOT, *args], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ""
+try: pushed = git("log", "-1", "--format=%ct", "@{u}")
+except OSError: pushed = ""
+if pushed and time.time() - int(pushed) > 2 * 86400 and (git("status", "--porcelain") or git("rev-list", "@{u}..HEAD")):
+    warnings.append(f"git sync looks stopped: local changes, but the last synced commit is {int((time.time() - int(pushed)) / 86400)} days old. Tell the user.")
+for w in warnings: print("WARNING", w)

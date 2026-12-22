@@ -25,7 +25,7 @@ Notes are plain markdown, and the vault needs no database and no particular app.
 
 Each note holds one idea, in roughly 100 to 400 words, and links to the notes around it. Small notes are what make search useful: a query returns the paragraph you needed, where one long file would return three thousand words that are mostly about something else.
 
-Every note starts with a `summary:` line. A script collects those lines into `INDEX.md`, which the agent reads first. That is how it can look across hundreds of notes cheaply and open only the two or three that matter.
+Every note starts with a `summary:` line. A script collects those lines into `INDEX.md`, which the agent reads first. That is how it can look across hundreds of notes cheaply and open only the two or three that matter. When the list gets too long to read every session, `INDEX.md` becomes a short map and the full list moves to `CATALOG.md`, which the agent searches.
 
 The agent writes without asking. When a task produces something worth keeping (a decision, a result, a fact about you), it files a note and tells you afterwards. It does ask before deleting, moving or rewriting what is already there.
 
@@ -50,6 +50,7 @@ The full rules (note types, when to split a note, tags, linking) are one page: [
 
 ```
 INDEX.md        catalog of every note with its summary; agents read this first
+CATALOG.md      only in large vaults: the full list, one line per note, to search
 LOG.md          timeline of what changed
 Inbox.md        dump anything here, sort it later
 AGENTS.md       the manual every agent reads, including which features are installed

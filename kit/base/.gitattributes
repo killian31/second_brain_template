@@ -1,0 +1,2 @@
+# Append-only log: when two machines both add lines, keep both instead of stopping the sync on a conflict.
+LOG.md merge=union

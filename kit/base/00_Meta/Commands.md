@@ -33,7 +33,7 @@ related: ["[[AGENTS]]", "[[00_Meta/Conventions]]"]
 | `ask` | question | no |
 | `research` | topic | yes — `Sources/`, `Knowledge/`, `Analyses/` |
 | `lint` | — | **no** (reports; asks before fixing) |
-| `reindex` | — | yes — `INDEX.md` only |
+| `reindex` | — | yes — `INDEX.md`, `CATALOG.md` |
 | `review` | `weekly` \| `monthly` | yes — one `Analyses/` note |
 | `agenda` | — | no |
 
@@ -89,7 +89,7 @@ Flush the current conversation into the vault **now**, mid-conversation, rather 
 
 Answer **from the vault only**. This command's value is that its answers are trustworthy.
 
-1. Tiered retrieval per [[AGENTS]] §5: `INDEX.md` (titles + summaries) → grep by `type` / `#tag` / `[[backlink]]` → open only the shortlisted notes. Stop when you have enough.
+1. Tiered retrieval per [[AGENTS]] §5: `INDEX.md` → grep `CATALOG.md` if it exists → grep by `[[backlink]]` → open only the shortlisted notes. Stop when you have enough.
 2. Answer, **citing the notes used** as `[[wikilinks]]` so the user can verify.
 3. If the vault doesn't cover it, **say so plainly** — "the vault has nothing on this" — and offer `research`. Do not quietly fill the gap from model knowledge.
 4. If you do add outside knowledge, label it explicitly as outside the vault, in its own paragraph.
@@ -139,7 +139,7 @@ Check, and group findings by severity with file paths and counts:
 
 **Contract violations (high)**
 - Missing YAML frontmatter, or missing `type`.
-- `type` outside the allowed set: `meta`, `moc`, `profile`, `experiment`, `project`, `person`, `topic`, `source`, `daily`, `org`, `idea`, `analysis`.
+- `type` outside the allowed set: `meta`, `moc`, `profile`, `experiment`, `project`, `person`, `topic`, `source`, `daily`, `org`, `idea`, `analysis`, `decision`.
 - `status` outside `idea` / `active` / `paused` / `done` / `abandoned` on an experiment, project, or idea.
 - Missing `summary` — this one matters most; it breaks `INDEX` and all retrieval.
 
@@ -147,6 +147,7 @@ Check, and group findings by severity with file paths and counts:
 - Weak `summary`: empty, under ~8 words, or just restating the title.
 - Broken `[[wikilinks]]` — target note doesn't exist.
 - Orphans: zero inbound links (exclude `INDEX`, `LOG`, `Home`, any Map/MOC folder, any dashboard folder).
+- Possible duplicates: two notes with the same title or alias. Open both. If they cover the same thing, propose a merge: one note keeps everything, the other title becomes an alias, links are redirected. If not, make the alias more specific.
 - `INDEX.md` drift: notes on disk missing from the catalog → recommend `reindex`.
 
 **Staleness & hygiene (low)**
@@ -167,7 +168,7 @@ If the NightJanitor feature is installed (see [[AGENTS]] §8, Installed features
 python3 00_Meta/scripts/build_index.py
 ```
 
-Regenerates `INDEX.md` from `summary:` frontmatter. Report what changed — notes added, notes removed, and any note that fell back to its first body line because it has **no `summary`** (those should get a real one; see `lint`).
+Regenerates `INDEX.md` from `summary:` frontmatter, plus `CATALOG.md` once the list is too long to read every session. Report the WARNING lines it prints: notes with no frontmatter, an unknown `type` or no `summary` need fixing, and a stopped git sync needs the user.
 
 Do **not** run mutating git commands unless the user asks — if you use an auto-sync tool (e.g. Obsidian Git) it owns the commit/push cycle; otherwise commit normally when the user wants a snapshot.
 

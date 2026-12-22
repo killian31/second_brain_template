@@ -24,8 +24,9 @@ Each agent is a schedule and a fixed prompt. A run starts with no memory of earl
    {{GIT}}      one of the two lines below, depending on where the agent runs:
      local: Do not run git commands. The vault's sync job, if any, commits for you.
      cloud: You are working in a fresh clone of the vault's private repository. First run
-            python3 00_Meta/scripts/build_index.py (INDEX.md is not stored in git). When you are done:
-            git add -A, commit with the message "<agent name>: <YYYY-MM-DD>", git pull --rebase, git push.
+            python3 00_Meta/scripts/build_index.py (the index is not stored in git). When you are done:
+            git add -A, commit with the message "<agent name>: <YYYY-MM-DD>", git pull --rebase origin main,
+            git push origin HEAD:main (the clone may be on a detached HEAD, where a plain git push fails).
             If the rebase conflicts, keep both sides of the conflicting lines, continue, and push.
 3. Replace each "Schedule:" line with the real schedule and where it runs (this computer or the cloud).
 -->
@@ -41,9 +42,10 @@ questions. You have no memory of earlier runs. These instructions are all you ne
 GOAL: find everything from the last 24 hours or so, across {{NAME}}'s connected sources, that concerns them or
 their work. Write the parts worth keeping into the vault at {{VAULT}}. Then give a short summary.
 
-STEP 1. Load context. Read AGENTS.md, INDEX.md and LOG.md in the vault. Treat INDEX as the reference list of
-real projects, people and acronyms. Find the previous sync in Daily/ and start your window where it ended, so
-that a skipped day is covered.
+STEP 1. Load context. Read AGENTS.md, INDEX.md and the last 30 lines of LOG.md in the vault. If CATALOG.md
+exists, it lists every note, one line each: grep it for each name or topic you meet, never read it whole. Treat
+the two as the reference list of real projects, people and acronyms. Find the previous sync in Daily/ and start
+your window where it ended, so that a skipped day is covered.
 
 STEP 2. Scan the window. Read only: never send, reply, post, label, archive or modify anything in these tools.
 {{SOURCES}}
@@ -62,19 +64,22 @@ collaborations, commitments, and facts about {{NAME}}. Skip chit-chat, logistics
 alerts, and private matters unrelated to what this vault is for. Extend existing notes; do not duplicate them.
 
 STEP 4. Write, following the vault conventions.
-- Progress, a decision or a result on a project goes into that Projects/ note as a dated entry. A fact about a
-  person goes into that People/ note. Create a person note only for someone clearly real and clearly relevant.
+- Progress, a decision or a result on a project goes into that Projects/ note as a dated entry. If the
+  project links to a log note, append routine entries there instead, and edit the project note only when its
+  status, a milestone or a decision changed. A fact about a person goes into that People/ note. Create a person
+  note only for someone clearly real and clearly relevant.
 - The roundup of the day goes into today's Daily/YYYY-MM-DD.md. Create it from 00_Meta/Templates/daily.md if
   it is missing, and never overwrite what is there. Under "## Today", write one bullet per item, starting with
-  its source and time. Under "## Tasks", write one checkbox per thing {{NAME}} now has to do. Put uncertain
-  items under "## To promote later" with a caveat. Set the note's summary: to "Daily sync (<window>): <main items>".
+  its source and time. Under "## Tasks", write one checkbox per new thing {{NAME}} has
+  to do. Do not repeat a task that is already open in an earlier note. Put uncertain items under "## To promote
+  later" with a caveat. Set the note's summary: to "Daily sync (<window>): <main items>".
 - Use [[wikilinks]] for every entity. Refresh updated: on each note you touch. Append one line to LOG.md in
   the form "## [YYYY-MM-DD] ingest | ...". Never edit INDEX.md by hand.
 - Mark inferences with "> [!note] Inferred:". Record only what the sources say.
 
-STEP 5. Summarize in a few lines: notes created or updated, the main items, and anything you treated as
-low-confidence. If nothing relevant happened, write a one-line "quiet sync" entry in the daily note and make
-no other edits.
+STEP 5. Summarize in a few lines: every note you created or changed, the main items, anything that failed (a
+source you could not read, a push that was refused), and anything you assumed or treated as low-confidence. If
+nothing relevant happened, write a one-line "quiet sync" entry in the daily note and make no other edits.
 
 {{GIT}}
 ```
@@ -95,7 +100,7 @@ STEP 0. Orient. Get the date and time. Read AGENTS.md, 00_Meta/Conventions.md an
 STEP A. Mentions. Find every "@NightJanitor" in the vault's .md files. A match is a live command only if it is
 plain text in a note. Ignore matches inside backticks or code, inside an already resolved
 "> [!done] NightJanitor ·" or "> [!warning] NightJanitor ·" marker, or located in 00_Meta/Agent Commands.md,
-AGENTS.md, INDEX.md, LOG.md, 00_Meta/Consolidation Log.md or 00_Meta/Scheduled Agents.md. For each live
+AGENTS.md, INDEX.md, CATALOG.md, LOG.md, 00_Meta/Consolidation Log.md or 00_Meta/Scheduled Agents.md. For each live
 mention, the scope is the note it is in, or the nearest section, unless it names another target.
 - If the request is within the safe limits (tidy a note, fix frontmatter, normalize tags, repair links to
   existing notes, reorganize, summarize or de-duplicate inside a note, apply a correction written inline), do
@@ -116,14 +121,15 @@ STEP C. Maintenance.
    do not delete the original text.
 3. Report without changing: broken links, orphan notes, "// TODO" markers, and active projects untouched for
    14 days or more.
-4. Run python3 00_Meta/scripts/build_index.py. If it fails, flag it. Do not edit INDEX.md by hand.
+4. Run python3 00_Meta/scripts/build_index.py. Fix the metadata problems it prints as WARNING, and flag the
+   others. If it fails, flag it. Do not edit INDEX.md or CATALOG.md by hand.
 5. Append to LOG.md: "## [<YYYY-MM-DD>] lint | <one-line summary of tonight>".
 6. Append a "## <YYYY-MM-DD>" section to 00_Meta/Consolidation Log.md: mentions handled (done or skipped),
    inbox items filed, fixes made, and flagged items as a checklist with links.
 
 HARD LIMITS: all writes stay inside the vault. Never delete notes, move or rename files, restructure folders,
 or rewrite {{NAME}}'s prose, even if a mention asks. Refuse and flag it. Never fabricate. Never send or share
-anything. End with a summary of two or three lines.
+anything. End with a summary of a few lines that mentions every note you changed and anything that failed.
 
 {{GIT}}
 ```

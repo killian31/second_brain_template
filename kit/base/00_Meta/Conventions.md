@@ -78,8 +78,8 @@ Nothing is "too small to log." A one-line fact, a preference, a gotcha, a name �
 ## Tiered retrieval (how an agent should read the vault)
 
 Read cheap-to-expensive, stop as soon as you have enough:
-1. **[[INDEX]]** — flat catalog of every note by `type`, each with its `summary`. Scan this first.
-2. **`summary` frontmatter** of the candidate notes — decide relevance without opening bodies.
+1. **[[INDEX]]** — every note with its `summary`, or a short map once the vault is large.
+2. **`CATALOG.md`** (large vaults) — one line per note: path, type, tags, date, summary. Grep it to decide relevance without opening bodies; never read it whole.
 3. **Full note** — open only the ones that matter.
 4. **Raw sources** — repos/papers/data linked from the note, last.
 

@@ -193,7 +193,7 @@ Tell them two more things: each run uses their plan's quota, and Morning sync ca
 
 Wait for one scheduled run and check that it worked. The script prints nothing on success, so look for an empty log and a fresh commit on GitHub after you edit a note. Errors go to the log. On macOS, background jobs cannot read a vault under `~/Documents`, `~/Desktop` or `~/Downloads` until the user grants access in System Settings → Privacy & Security.
 
-Tell the user two things. Conflicts are rare and never silent: if two machines edit the same line, the sync stops and logs it, and they can ask any agent to "resolve the vault sync conflict". And `INDEX.md` is not synced, because each machine rebuilds its own.
+Tell the user two things. Conflicts are rare and never silent: if two machines edit the same line, the sync stops and logs it, and they can ask any agent to "resolve the vault sync conflict". And `INDEX.md` and `CATALOG.md` are not synced, because each machine rebuilds its own. `LOG.md` never conflicts: `.gitattributes` keeps the lines added on both sides.
 
 **B2. Another computer.** On that machine, run `gh repo clone <name> <VAULT>`, then do 2.5 (the skill), run `python3 00_Meta/scripts/build_index.py`, and do B1 (the sync job). If the other machine is not at hand, write these steps into `About Me/How I use this second brain.md` so that an agent there can do it later.
 
@@ -233,9 +233,9 @@ C1, C1a, C1b and C3 need community plugins, which you cannot enable. The user op
   ````
 - Have them set *Settings → Tasks → Global task filter* to `#task`. From then on a real to-do is written `- [ ] ... #task`, and a plain `- [ ]` is a checklist item that stays off the panel. Record this in `00_Meta/Conventions.md` under "Tasks (optional convention)". If A2 is on, add "tag each task `#task`" to the Morning sync prompt, both in `00_Meta/Scheduled Agents.md` and in the schedule itself.
 
-**C2. Graph colours.** Needs no plugin. Write `.obsidian/graph.json` with a `colorGroups` array holding one entry per content folder in this vault, each with its own colour. An entry looks like `{"query": "path:Projects", "color": {"a": 1, "rgb": 5431378}}`, where `rgb` is the colour as a decimal integer. If the file exists, merge into it.
+**C2. Graph colours.** Needs no plugin. Write `.obsidian/graph.json` with a `colorGroups` array holding one entry per content folder in this vault, each with its own colour. An entry looks like `{"query": "path:Projects", "color": {"a": 1, "rgb": 5431378}}`, where `rgb` is the colour as a decimal integer. Add `"search": "-path:00_Meta -path:/^(INDEX|CATALOG|LOG)\\.md$/ -file:_README"` to the same file. Templates, the skill and folder readmes link to nothing, and the generated files link to everything, so without the filter they show up as stray dots or as one giant hub. If the file exists, merge into it.
 
-**C3. Sync from Obsidian.** Only with B, and in place of B1 on this machine, because each machine should have a single committer. Needs the Obsidian Git plugin. Set the auto commit-and-sync interval to 5 minutes, turn on pull on startup, and set the sync method to *rebase*. It syncs only while Obsidian is open, whereas B1 runs regardless.
+**C3. Sync from Obsidian.** Only with B, and in place of B1 on this machine, because each machine should have a single committer. Needs the Obsidian Git plugin. Set the auto commit-and-sync interval to 5 minutes, turn on pull on startup, and set the sync method to *rebase*. It syncs only while Obsidian is open, whereas B1 runs regardless. Check that `.obsidian/plugins/obsidian-git` exists and that an edited note reaches GitHub before you record this feature in `AGENTS.md`. A sync that was written down but never installed goes unnoticed, because each copy looks fine on its own.
 
 ## Phase 4: hand over
 
